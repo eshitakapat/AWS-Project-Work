@@ -1,4 +1,6 @@
+
 import Link from "next/link";
+
 export default function Home() {
   return (
     <main className="min-h-screen bg-[#f8f7f2] text-[#183b32]">
@@ -9,9 +11,23 @@ export default function Home() {
           🎁 Secret Santa, Sorted
         </h1>
 
-        <button className="rounded-full bg-[#183b32] px-6 py-3 text-white">
-          Get Started
-        </button>
+        <div className="flex items-center gap-3">
+
+          <Link
+            href="/organizer"
+            className="rounded-full border border-[#183b32] px-5 py-3 font-semibold"
+          >
+            Organizer Access
+          </Link>
+
+          <Link
+            href="/create"
+            className="rounded-full bg-[#183b32] px-6 py-3 text-white"
+          >
+            Get Started
+          </Link>
+
+        </div>
       </nav>
 
       {/* Hero Section */}
@@ -33,18 +49,36 @@ export default function Home() {
         </p>
 
         <div className="mt-10 flex flex-wrap justify-center gap-4">
+
           <Link
-  href="/create"
-  className="rounded-full bg-[#183b32] px-8 py-4 font-semibold text-white"
->
-  Create an Exchange →
-</Link>
+            href="/create"
+            className="rounded-full bg-[#183b32] px-8 py-4 font-semibold text-white"
+          >
+            Create an Exchange →
+          </Link>
 
-          <button className="rounded-full border border-[#183b32] px-8 py-4 font-semibold">
+          <Link
+            href="/join"
+            className="rounded-full border border-[#183b32] px-8 py-4 font-semibold"
+          >
             Join an Exchange
-          </button>
-        </div>
+          </Link>
 
+          <Link
+            href="/reveal"
+            className="rounded-full border border-[#b65b45] px-8 py-4 font-semibold text-[#b65b45]"
+          >
+            🎁 Reveal My Secret Santa
+          </Link>
+
+          <Link
+            href="/organizer"
+            className="rounded-full border border-[#183b32] px-8 py-4 font-semibold"
+          >
+            🔐 Organizer Access
+          </Link>
+
+        </div>
       </section>
 
       {/* Features */}

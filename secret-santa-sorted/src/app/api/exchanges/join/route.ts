@@ -1,6 +1,15 @@
+
 import { NextResponse } from "next/server";
-import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import {
+  GetCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
 import { dynamoDB } from "@/lib/dynamodb";
+import {
+  randomBytes,
+  createHash,
+  randomUUID,
+} from "crypto";
 
 export async function POST(request: Request) {
   try {
@@ -30,7 +39,19 @@ export async function POST(request: Request) {
     const exchange = result.Item;
     const participants = exchange.participants || [];
 
-    if (participants.length >= exchange.maxParticipants) {
+    if (exchange.matchingStatus === "COMPLETED") {
+      return NextResponse.json(
+        { message: "This exchange has already been matched." },
+        { status: 409 }
+      );
+    }
+
+    const activeCount = exchange.activeParticipantCount;
+
+    if (
+      typeof activeCount !== "number" ||
+      activeCount >= exchange.maxParticipants
+    ) {
       return NextResponse.json(
         { message: "This exchange is full." },
         { status: 400 }
@@ -40,7 +61,8 @@ export async function POST(request: Request) {
     if (
       participants.some(
         (p: { name: string }) =>
-          p.name.toLowerCase() === participantName.trim().toLowerCase()
+          p.name.toLowerCase() ===
+          participantName.trim().toLowerCase()
       )
     ) {
       return NextResponse.json(
@@ -49,31 +71,46 @@ export async function POST(request: Request) {
       );
     }
 
+    const participantToken = randomBytes(32).toString("hex");
+
+    const tokenHash = createHash("sha256")
+      .update(participantToken)
+      .digest("hex");
+
+    const participant = {
+      participantId: randomUUID(),
+      name: participantName.trim(),
+      joinedAt: new Date().toISOString(),
+      tokenHash,
+      isActive: true,
+    };
+
     await dynamoDB.send(
       new UpdateCommand({
         TableName: "SecretSantaExchanges",
         Key: { exchangeId },
+
         UpdateExpression:
-          "SET participants = list_append(if_not_exists(participants, :empty), :newParticipant)",
+          "SET participants = list_append(if_not_exists(participants, :empty), :newParticipant), activeParticipantCount = activeParticipantCount + :one",
+
         ConditionExpression:
-          "attribute_exists(exchangeId) AND (attribute_not_exists(participants) OR size(participants) < :max)",
+          "attribute_exists(exchangeId) AND activeParticipantCount < :max AND matchingStatus <> :completed",
+
         ExpressionAttributeValues: {
           ":empty": [],
-          ":newParticipant": [
-            {
-              participantId: crypto.randomUUID(),
-              name: participantName.trim(),
-              joinedAt: new Date().toISOString(),
-            },
-          ],
+          ":newParticipant": [participant],
+          ":one": 1,
           ":max": exchange.maxParticipants,
+          ":completed": "COMPLETED",
         },
       })
     );
 
     return NextResponse.json({
       message: "Successfully joined the exchange!",
+      participantToken,
     });
+
   } catch (error) {
     console.error("Join exchange error:", error);
 

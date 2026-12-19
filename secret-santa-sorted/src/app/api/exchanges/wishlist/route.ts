@@ -1,26 +1,36 @@
 
 import { NextResponse } from "next/server";
-import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import {
+  GetCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
 import { dynamoDB } from "@/lib/dynamodb";
+import { createHash } from "crypto";
 
 export async function POST(request: Request) {
   try {
-    const { exchangeId, participantName, wishlist } =
-      await request.json();
+    const { exchangeId, wishlist } = await request.json();
 
-    // Validate input
-    if (
-      !exchangeId?.trim() ||
-      !participantName?.trim() ||
-      !wishlist?.trim()
-    ) {
+    // Step 1: Get participant token
+    const authHeader = request.headers.get("authorization");
+
+    const participantToken = authHeader?.startsWith("Bearer ")
+      ? authHeader.slice(7)
+      : "";
+
+    if (!exchangeId?.trim() || !wishlist?.trim() || !participantToken) {
       return NextResponse.json(
-        { message: "All fields are required." },
+        { message: "Exchange ID, wishlist and participant token are required." },
         { status: 400 }
       );
     }
 
-    // Fetch exchange
+    // Step 2: Hash participant token
+    const tokenHash = createHash("sha256")
+      .update(participantToken)
+      .digest("hex");
+
+    // Step 3: Fetch exchange
     const result = await dynamoDB.send(
       new GetCommand({
         TableName: "SecretSantaExchanges",
@@ -37,32 +47,34 @@ export async function POST(request: Request) {
 
     const participants = result.Item.participants || [];
 
-    // Find participant
+    // Step 4: Identify participant using token hash
     const participant = participants.find(
-      (p: { name: string }) =>
-        p.name.toLowerCase() === participantName.trim().toLowerCase()
+      (p: { tokenHash?: string }) => p.tokenHash === tokenHash
     );
 
     if (!participant) {
       return NextResponse.json(
-        { message: "Participant not found in this exchange." },
-        { status: 404 }
+        { message: "Invalid participant token." },
+        { status: 401 }
       );
     }
 
-    // Save wishlist
+    // Step 5: Update only this participant's wishlist
+    const updatedParticipants = participants.map(
+      (p: { participantId: string; wishlist?: string }) =>
+        p.participantId === participant.participantId
+          ? { ...p, wishlist: wishlist.trim() }
+          : p
+    );
+
     await dynamoDB.send(
       new UpdateCommand({
         TableName: "SecretSantaExchanges",
         Key: { exchangeId },
         UpdateExpression: "SET participants = :participants",
+        ConditionExpression: "attribute_exists(exchangeId)",
         ExpressionAttributeValues: {
-          ":participants": participants.map(
-            (p: { participantId: string; name: string }) =>
-              p.participantId === participant.participantId
-                ? { ...p, wishlist: wishlist.trim() }
-                : p
-          ),
+          ":participants": updatedParticipants,
         },
       })
     );
@@ -70,6 +82,7 @@ export async function POST(request: Request) {
     return NextResponse.json({
       message: "Wishlist saved successfully!",
     });
+
   } catch (error) {
     console.error("Save wishlist error:", error);
 

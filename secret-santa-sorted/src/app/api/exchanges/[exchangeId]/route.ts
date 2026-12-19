@@ -29,14 +29,16 @@ export async function GET(
     // Remove private wishlist data from participant details
     const safeParticipants = (exchange.participants || []).map(
       (participant: {
-        participantId: string;
-        name: string;
-        joinedAt: string;
-      }) => ({
-        participantId: participant.participantId,
-        name: participant.name,
-        joinedAt: participant.joinedAt,
-      })
+  participantId: string;
+  name: string;
+  joinedAt: string;
+  isActive?: boolean;
+}) => ({
+  participantId: participant.participantId,
+  name: participant.name,
+  joinedAt: participant.joinedAt,
+  isActive: participant.isActive !== false,
+})
     );
 
     return NextResponse.json({

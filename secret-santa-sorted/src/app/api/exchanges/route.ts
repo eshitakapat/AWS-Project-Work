@@ -1,13 +1,18 @@
+
 import { NextResponse } from "next/server";
 import { PutCommand } from "@aws-sdk/lib-dynamodb";
-import { randomUUID } from "crypto";
+import { randomUUID, randomBytes, createHash } from "crypto";
 import { dynamoDB } from "@/lib/dynamodb";
-
-
 
 export async function POST(request: Request) {
   try {
     const data = await request.json();
+
+    const organizerToken = randomBytes(32).toString("hex");
+
+    const organizerTokenHash = createHash("sha256")
+      .update(organizerToken)
+      .digest("hex");
 
     const exchange = {
       exchangeId: randomUUID(),
@@ -16,7 +21,10 @@ export async function POST(request: Request) {
       budget: Number(data.budget),
       exchangeDate: data.exchangeDate,
       maxParticipants: Number(data.maxParticipants),
+      organizerTokenHash,
+      matchingStatus: "PENDING",
       createdAt: new Date().toISOString(),
+      activeParticipantCount: 0,
     };
 
     await dynamoDB.send(
@@ -28,7 +36,11 @@ export async function POST(request: Request) {
 
     return NextResponse.json({
       message: "Exchange created successfully!",
-      exchange,
+      exchange: {
+        ...exchange,
+        organizerTokenHash: undefined,
+      },
+      organizerToken,
     });
   } catch (error) {
     console.error("DynamoDB error:", error);

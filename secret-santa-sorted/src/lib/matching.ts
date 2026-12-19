@@ -2,6 +2,7 @@
 interface Participant {
   participantId: string;
   name: string;
+  isActive?: boolean;
 }
 
 interface Assignment {
@@ -19,12 +20,17 @@ export function generateSecretSanta(
   forbiddenPairs: ForbiddenPair[] = []
 ): Assignment[] | null {
 
-  // At least 2 participants are required
-  if (participants.length < 2) {
+  // Only active participants can participate in matching
+  const activeParticipants = participants.filter(
+    (participant) => participant.isActive !== false
+  );
+
+  // At least 2 active participants are required
+  if (activeParticipants.length < 2) {
     return null;
   }
 
-  const receivers = [...participants];
+  const receivers = [...activeParticipants];
 
   // Shuffle receivers randomly
   for (let i = receivers.length - 1; i > 0; i--) {
@@ -39,11 +45,11 @@ export function generateSecretSanta(
   const assignments: Assignment[] = [];
 
   function backtrack(index: number): boolean {
-    if (index === participants.length) {
+    if (index === activeParticipants.length) {
       return true;
     }
 
-    const giver = participants[index];
+    const giver = activeParticipants[index];
 
     for (const receiver of receivers) {
 
@@ -52,7 +58,6 @@ export function generateSecretSanta(
           assignment.receiverId === receiver.participantId
       );
 
-      // Check whether this pair is forbidden
       const isForbidden = forbiddenPairs.some(
         (pair) =>
           (pair.participantId1 === giver.participantId &&
@@ -78,7 +83,6 @@ export function generateSecretSanta(
         return true;
       }
 
-      // Undo assignment and try another receiver
       assignments.pop();
     }
 

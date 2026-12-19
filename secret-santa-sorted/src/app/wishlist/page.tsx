@@ -4,8 +4,8 @@
 import { useState } from "react";
 
 export default function Wishlist() {
-  const [participantName, setParticipantName] = useState("");
   const [exchangeId, setExchangeId] = useState("");
+  const [participantToken, setParticipantToken] = useState("");
   const [wishlist, setWishlist] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [message, setMessage] = useState("");
@@ -23,10 +23,10 @@ export default function Wishlist() {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
+          Authorization: `Bearer ${participantToken}`,
         },
         body: JSON.stringify({
           exchangeId,
-          participantName,
           wishlist,
         }),
       });
@@ -53,7 +53,6 @@ export default function Wishlist() {
   return (
     <main className="min-h-screen bg-[#f8f7f2] px-6 py-16 text-[#183b32]">
       <div className="mx-auto max-w-xl">
-
         <p className="text-sm font-medium text-[#a16b3d]">
           SECRET SANTA, SORTED 🎁
         </p>
@@ -83,15 +82,20 @@ export default function Wishlist() {
           </div>
 
           <div>
-            <label className="font-medium">Your Name</label>
+            <label className="font-medium">Participant Token</label>
 
             <input
               required
-              value={participantName}
-              onChange={(e) => setParticipantName(e.target.value)}
-              placeholder="Enter your name"
+              type="password"
+              value={participantToken}
+              onChange={(e) => setParticipantToken(e.target.value)}
+              placeholder="Enter your Participant Token"
               className="mt-2 w-full rounded-lg border p-3"
             />
+
+            <p className="mt-2 text-sm text-gray-500">
+              Use the private token you received when joining the exchange.
+            </p>
           </div>
 
           <div>
@@ -125,7 +129,6 @@ export default function Wishlist() {
             {isLoading ? "Saving Wishlist..." : "Save Wishlist →"}
           </button>
         </form>
-
       </div>
     </main>
   );
